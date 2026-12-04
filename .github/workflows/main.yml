@@ -234,7 +234,7 @@ jobs:
           sudo docker system prune -f || true
 
           # 4. NOW log in natively to Amazon ECR
-          aws ecr get-login-password --region ap-southeast-2 | sudo docker login --username AWS --password-stdin 233250434248.dkr.ecr.ap-southeast-2.amazonaws.com
+          aws ecr get-login-password --region ap-southeast-2 | sudo docker login --username AWS --password-stdin 719623058902.dkr.ecr.ap-southeast-2.amazonaws.com
 
           # 5. Pull fresh backend image
           sudo docker compose pull
