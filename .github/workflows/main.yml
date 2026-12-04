@@ -186,7 +186,7 @@ jobs:
 
       - name: Build and Push Docker Image
         env:
-          ECR_REGISTRY: 233250434248.dkr.ecr.ap-southeast-2.amazonaws.com
+          ECR_REGISTRY: 719623058902.dkr.ecr.ap-southeast-2.amazonaws.com
           ECR_REPOSITORY: transcribex-backend
           IMAGE_TAG: latest
         run: |
@@ -210,7 +210,7 @@ jobs:
 
       - name: Deploy Container Stack via Docker Compose
         env:
-          ECR_REGISTRY: 233250434248.dkr.ecr.ap-southeast-2.amazonaws.com
+          ECR_REGISTRY: 719623058902.dkr.ecr.ap-southeast-2.amazonaws.com
           ECR_REPOSITORY: transcribex-backend
         run: |
           cd backend
