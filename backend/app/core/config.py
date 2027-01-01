@@ -51,8 +51,9 @@ redis_client = redis.Redis.from_url(
 s3_client = boto3.client("s3", region_name=settings.AWS_DEFAULT_REGION)
 lambda_client = boto3.client("lambda", region_name=settings.AWS_DEFAULT_REGION)
 
+# 1. Primary Model: OpenRouter (Google Gemini Flash Latest)
 Shared_llm = ChatOpenAI(
-    model="google/gemini-2.5-flash",
+    model="~google/gemini-flash-latest",
     openai_api_key=os.getenv("OPENROUTER_API_KEY"),
     openai_api_base="https://openrouter.ai/api/v1",
     temperature=0.3,
@@ -60,18 +61,19 @@ Shared_llm = ChatOpenAI(
     timeout=60.0
 )
 
+# 2. Fallback 1 Model: Groq (OpenAI GPT-OSS 120B - replaces retired llama-3.3-70b-versatile)
 Groq_llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
+    model="openai/gpt-oss-120b",
     groq_api_key=os.getenv("GROQ_API_KEY"),
     temperature=0.3,
     max_retries=3,
     timeout=60.0
 )
 
-OpenRouter_llm = ChatOpenAI(
-    model="google/gemini-2.5-flash",
-    openai_api_key=os.getenv("OPENROUTER_API_KEY"),
-    openai_api_base="https://openrouter.ai/api/v1",
+# 3. Fallback 2 Model: Mistral AI (Distinct 3rd provider/model)
+OpenRouter_llm = ChatMistralAI(
+    model="mistral-small-latest",
+    mistral_api_key=os.getenv("MISTRAL_API_KEY"),
     temperature=0.3,
     max_retries=3,
     timeout=60.0
