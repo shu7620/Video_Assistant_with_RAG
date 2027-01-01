@@ -24,6 +24,28 @@ def generate_s3_presigned_url(s3_key: str, expiration: int = 3600) -> str:
         ExpiresIn=expiration
     )
 
+def generate_s3_presigned_put_url(s3_key: str, content_type: str, expiration: int = 900) -> str:
+    """Generates a temporary PUT URL so the frontend uploads directly to S3."""
+    return s3_client.generate_presigned_url(
+        "put_object",
+        Params={
+            "Bucket": settings.AWS_STORAGE_BUCKET_NAME,
+            "Key": s3_key,
+            "ContentType": content_type
+        },
+        ExpiresIn=expiration
+    )
+
+def download_file_from_s3(s3_key: str, local_path: str) -> str:
+    """Downloads a media file from S3 into Lambda's writable /tmp directory."""
+    os.makedirs(os.path.dirname(local_path), exist_ok=True)
+    s3_client.download_file(
+        Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+        Key=s3_key,
+        Filename=local_path
+    )
+    return local_path
+
 def convert_to_wav(input_path: str) -> str:
     """Convert any audio/video file to a highly compressed 16kHz mono WAV file."""
     output_path = os.path.splitext(input_path)[0] + '_converted.wav'

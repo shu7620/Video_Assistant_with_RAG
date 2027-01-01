@@ -23,7 +23,7 @@ pymongo[srv]==4.8.0
 
 # Embeddings / ML
 torch==2.2.0
-torchaudio==2.2.0
+
 sentence-transformers==3.0.0
 langchain-huggingface==0.0.3
 huggingface-hub==0.23.0
@@ -48,6 +48,11 @@ reportlab==4.2.0
 deep-translator==1.11.4
 
 # Task Queue Ecosystem
-celery==5.4.0
+
+# Serverless & Lambda Runtime
+mangum==0.22.0
+awslambdaric==4.2.3
+
+# Redis (Upstash TLS) & AWS
 redis>=6.1.0
 boto3==1.34.0

@@ -7,10 +7,7 @@ from dotenv import load_dotenv
 import time
 load_dotenv()
 
-# Forcefully append your FFmpeg bin folder to Python's environment PATH
-ffmpeg_dir = r"C:\Users\shubh\Downloads\ffmpeg-2026-05-25-git-34dfa8bf2b-full_build\bin"
-if ffmpeg_dir not in os.environ["PATH"]:
-    os.environ["PATH"] += os.pathsep + ffmpeg_dir
+
 
 SARVAM_PIECE_SECONDS = 25
 SARVAM_API_KEY = os.getenv("SARVAM_API_KEY")
