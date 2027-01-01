@@ -21,3 +21,10 @@ node_modules
 *.wav
 *.mp3
 *.mp4
+
+__pycache__/
+*.pyc
+.env
+.git/
+downloads/
+temp_uploads/

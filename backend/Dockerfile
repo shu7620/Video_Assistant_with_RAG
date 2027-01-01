@@ -1,43 +1,16 @@
-# FROM python:3.11-slim
-
-# ENV PYTHONDONTWRITEBYTECODE=1
-# ENV PYTHONUNBUFFERED=1
-
-# WORKDIR /app
-
-# RUN apt-get update && apt-get install -y \
-#     ffmpeg \
-#     git \
-#     curl \
-#     build-essential \
-#     nodejs \
-#     npm \
-#     && rm -rf /var/lib/apt/lists/*
-
-# COPY Requirements.txt .
-
-
-
-# RUN pip install --upgrade pip setuptools wheel
-
-# RUN pip install --no-cache-dir -r Requirements.txt
-
-# COPY . .
-
-# EXPOSE 8000
-
-# CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-
-
-
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+# Ensure HuggingFace & FlashRank cache writable models strictly inside /tmp
+ENV HF_HOME=/tmp/huggingface
+ENV TRANSFORMERS_CACHE=/tmp/huggingface/transformers
+ENV SENTENCE_TRANSFORMERS_HOME=/tmp/sentence_transformers
+
 WORKDIR /app
 
-# Install native system binary compilation dependencies
+# Install FFmpeg and system dependencies required for audio/ML packages
 RUN apt-get update && apt-get install -y \
     ffmpeg \
     git \
@@ -45,18 +18,14 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Optimize Docker cache layers by handling dependencies first
+# Install Python dependencies first for better Docker layer caching
 COPY Requirements.txt .
 RUN pip install --upgrade pip setuptools wheel
 RUN pip install --no-cache-dir -r Requirements.txt
 
-# Copy application files
+# Copy application source code
 COPY . .
 
-# Ensure standard operational volume paths exist locally inside the runtime workspace
-RUN mkdir -p downloads temp_uploads && chmod -R 777 downloads temp_uploads
-
-EXPOSE 8000
-
-# Base default container execution behavior (Overridden by docker-compose for the worker service)
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# AWS Lambda Runtime Interface Client entrypoint pointing to app/main.py -> handler()
+ENTRYPOINT [ "/usr/local/bin/python", "-m", "awslambdaric" ]
+CMD [ "app.main.handler" ]
