@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y \
 # Install Python dependencies first for better Docker layer caching
 COPY Requirements.txt .
 RUN pip install --upgrade pip setuptools wheel
+RUN pip install --no-cache-dir torch==2.2.0 --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r Requirements.txt
 
 # Copy application source code

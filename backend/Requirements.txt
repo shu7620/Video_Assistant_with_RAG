@@ -21,8 +21,7 @@ groq==0.37.1
 # Database
 pymongo[srv]==4.8.0
 
-# Embeddings / ML
-torch==2.2.0
+
 
 sentence-transformers==3.0.0
 langchain-huggingface==0.0.3

@@ -109,98 +109,90 @@ function App() {
   };
 
   const handleSubmission = async (e) => {
-    e.preventDefault();
-    setStatus("processing");
-    setError(null);
-    setChatHistory([]);
+  e.preventDefault();
+  setStatus("processing");
+  setError(null);
+  setChatHistory([]);
 
-    try {
-      let response;
-
-      // if (uploadMode === "url") {
-      //   if (!url) return;
-      //   response = await fetch(`${API_BASE_URL}/api/process-video`, {
-      //     method: "POST",
-      //     headers: {
-      //       "Content-Type": "application/json",
-      //       "Authorization": `Bearer ${token}`
-      //     },
-      //     body: JSON.stringify({ url, language }),
-      //   });
-      // } else {
-      // LOCAL FILE UPLOAD BRANCH
-      if (!selectedFile) {
-        setError("Please select a valid media file before uploading.");
-        return;
-      }
-
-      // Prepare Multipart Form Data multi-boundary packet structure
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("language", language);
-
-      response = await fetch(
-        `${API_BASE_URL}/api/upload-video?language=${language}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            // Note: Do NOT set Content-Type header manually here; the browser needs to set boundaries automatically
-          },
-          body: formData,
-        },
-      );
-      //}
-
-      if (!response.ok) {
-        if (response.status === 413) {
-          throw new Error("File exceeds the 500MB limit.");
-        }
-
-        if (response.status === 415) {
-          throw new Error(
-            "Unsupported file format. Please upload MP4, MKV, AVI, MOV, WEBM, MP3, WAV or M4A files.",
-          );
-        }
-
-        if (response.status === 401) {
-          throw new Error("Your session has expired. Please login again.");
-        }
-
-        if (response.status === 500) {
-          throw new Error(
-            "Server encountered an error while processing the file.",
-          );
-        }
-
-        let message = "Upload failed.";
-
-        try {
-          const errorData = await response.json();
-          message = errorData.detail || errorData.message || message;
-        } catch {
-          message = `Server returned ${response.status}`;
-        }
-
-        throw new Error(message);
-      }
-
-      const result = await response.json();
-      setTaskId(result.task_id);
-    } catch (err) {
-      if (err.name === "TypeError") {
-        setError(
-          "Unable to connect to the server. Please check your internet connection.",
-        );
-      } else {
-        setError(
-          err.message || "Something went wrong while processing the file.",
-        );
-      }
-
+  try {
+    if (!selectedFile) {
+      setError("Please select a valid media file before uploading.");
       setStatus("idle");
+      return;
     }
-  };
+
+    const contentType = selectedFile.type || "video/mp4";
+
+    // Step 1: Request a temporary S3 Presigned PUT URL from AWS Lambda
+    const urlRes = await fetch(`${API_BASE_URL}/api/get-upload-url`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        filename: selectedFile.name,
+        content_type: contentType,
+      }),
+    });
+
+    if (!urlRes.ok) {
+      if (urlRes.status === 401) {
+        throw new Error("Your session has expired. Please login again.");
+      }
+      const errData = await urlRes.json().catch(() => ({}));
+      throw new Error(errData.detail || "Failed to generate upload URL.");
+    }
+
+    const { task_id, s3_key, upload_url } = await urlRes.json();
+
+    // Step 2: Upload the video directly to S3 (bypasses Lambda's 6 MB limit)
+    const s3Res = await fetch(upload_url, {
+      method: "PUT",
+      headers: {
+        "Content-Type": contentType,
+      },
+      body: selectedFile,
+    });
+
+    if (!s3Res.ok) {
+      throw new Error(`Direct S3 upload failed (${s3Res.status}). Check S3 CORS settings.`);
+    }
+
+    // Step 3: Trigger asynchronous background processing on Lambda
+    const startRes = await fetch(`${API_BASE_URL}/api/start-processing`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        task_id,
+        s3_key,
+        language,
+      }),
+    });
+
+    if (!startRes.ok) {
+      if (startRes.status === 429) {
+        const rateErr = await startRes.json().catch(() => ({}));
+        throw new Error(rateErr.detail || "Rate limit exceeded. Please wait a minute and try again.");
+      }
+      const errData = await startRes.json().catch(() => ({}));
+      throw new Error(errData.detail || "Failed to start video processing.");
+    }
+
+    // Existing polling useEffect automatically picks up taskId and polls /api/task-status/{taskId}
+    setTaskId(task_id);
+  } catch (err) {
+    if (err.name === "TypeError") {
+      setError("Unable to connect to the server or S3 bucket. Check your network and CORS settings.");
+    } else {
+      setError(err.message || "Something went wrong while processing the file.");
+    }
+    setStatus("idle");
+  }
+};
 
   useEffect(() => {
     if (!taskId || status !== "processing") return;
