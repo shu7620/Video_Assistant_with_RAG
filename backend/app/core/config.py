@@ -4,9 +4,8 @@ from dotenv import load_dotenv
 import boto3
 import redis
 
-from langchain_mistralai import ChatMistralAI
-from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 
 load_dotenv()
 
@@ -51,43 +50,45 @@ redis_client = redis.Redis.from_url(
 s3_client = boto3.client("s3", region_name=settings.AWS_DEFAULT_REGION)
 lambda_client = boto3.client("lambda", region_name=settings.AWS_DEFAULT_REGION)
 
-# 1. Primary Model: OpenRouter Free Tier (Google Gemma 4 31B - 262K context, tool/JSON support)
-#    Alternatives: "z-ai/glm-5.3:free" (1M context) or "openrouter/free" (auto-router)
+# 1. Primary: Z.ai GLM 5.3 Free (Decart host, 1M context, tool/JSON support)
 Shared_llm = ChatOpenAI(
-    model="google/gemma-4-31b-it:free",
+    model="z-ai/glm-5.3:free",
     openai_api_key=os.getenv("OPENROUTER_API_KEY"),
     openai_api_base="https://openrouter.ai/api/v1",
     temperature=0.3,
     max_tokens=2000,
-    max_retries=3,
+    max_retries=2,
     timeout=60.0
 )
 
-# 2. Fallback 1 Model: Groq (OpenAI GPT-OSS 120B)
-Groq_llm = ChatGroq(
+# 2. Fallback 1: NVIDIA Nemotron 3.5 Lightning Free (NVIDIA host, 1M context, no Groq 8K TPM cap)
+Groq_llm = ChatOpenAI(
+    model="nvidia/nemotron-3.5-lightning:free",
+    openai_api_key=os.getenv("OPENROUTER_API_KEY"),
+    openai_api_base="https://openrouter.ai/api/v1",
+    temperature=0.3,
+    max_tokens=2000,
+    max_retries=2,
+    timeout=60.0
+)
+
+# 3. Fallback 2: OpenRouter Free Models Router (auto-selects any available free model)
+OpenRouter_llm = ChatOpenAI(
+    model="openrouter/free",
+    openai_api_key=os.getenv("OPENROUTER_API_KEY"),
+    openai_api_base="https://openrouter.ai/api/v1",
+    temperature=0.3,
+    max_tokens=2000,
+    max_retries=2,
+    timeout=60.0
+)
+
+# Lightweight query normalizer (fits easily within Groq's 8,000 TPM limit)
+Correction_llm = ChatGroq(
     model="openai/gpt-oss-120b",
     groq_api_key=os.getenv("GROQ_API_KEY"),
-    temperature=0.3,
-    max_tokens=2000,
-    max_retries=3,
-    timeout=60.0
-)
-
-# 3. Fallback 2 Model: Mistral AI (Distinct 3rd provider)
-OpenRouter_llm = ChatMistralAI(
-    model="mistral-small-latest",
-    mistral_api_key=os.getenv("MISTRAL_API_KEY"),
-    temperature=0.3,
-    max_tokens=2000,
-    max_retries=3,
-    timeout=60.0
-)
-
-Correction_llm = ChatMistralAI(
-    model="mistral-small-latest",
-    mistral_api_key=os.getenv("MISTRAL_API_KEY"),
     temperature=0.0,
-    max_tokens=500,
-    max_retries=3,
+    max_tokens=300,
+    max_retries=2,
     timeout=30.0
 )
