@@ -51,30 +51,34 @@ redis_client = redis.Redis.from_url(
 s3_client = boto3.client("s3", region_name=settings.AWS_DEFAULT_REGION)
 lambda_client = boto3.client("lambda", region_name=settings.AWS_DEFAULT_REGION)
 
-# 1. Primary Model: OpenRouter (Google Gemini Flash Latest)
+# 1. Primary Model: OpenRouter Free Tier (Google Gemma 4 31B - 262K context, tool/JSON support)
+#    Alternatives: "z-ai/glm-5.3:free" (1M context) or "openrouter/free" (auto-router)
 Shared_llm = ChatOpenAI(
-    model="~google/gemini-flash-latest",
+    model="google/gemma-4-31b-it:free",
     openai_api_key=os.getenv("OPENROUTER_API_KEY"),
     openai_api_base="https://openrouter.ai/api/v1",
     temperature=0.3,
+    max_tokens=2000,
     max_retries=3,
     timeout=60.0
 )
 
-# 2. Fallback 1 Model: Groq (OpenAI GPT-OSS 120B - replaces retired llama-3.3-70b-versatile)
+# 2. Fallback 1 Model: Groq (OpenAI GPT-OSS 120B)
 Groq_llm = ChatGroq(
     model="openai/gpt-oss-120b",
     groq_api_key=os.getenv("GROQ_API_KEY"),
     temperature=0.3,
+    max_tokens=2000,
     max_retries=3,
     timeout=60.0
 )
 
-# 3. Fallback 2 Model: Mistral AI (Distinct 3rd provider/model)
+# 3. Fallback 2 Model: Mistral AI (Distinct 3rd provider)
 OpenRouter_llm = ChatMistralAI(
     model="mistral-small-latest",
     mistral_api_key=os.getenv("MISTRAL_API_KEY"),
     temperature=0.3,
+    max_tokens=2000,
     max_retries=3,
     timeout=60.0
 )
@@ -83,6 +87,7 @@ Correction_llm = ChatMistralAI(
     model="mistral-small-latest",
     mistral_api_key=os.getenv("MISTRAL_API_KEY"),
     temperature=0.0,
+    max_tokens=500,
     max_retries=3,
     timeout=30.0
 )
