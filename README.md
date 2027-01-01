@@ -1,463 +1,258 @@
 # 🎥 TranscribeX – AI-Powered Media Intelligence Platform
 
 <p align="center">
-  <img src="https://img.shields.io/badge/FastAPI-Backend-green" />
-  <img src="https://img.shields.io/badge/React-Frontend-blue" />
-  <img src="https://img.shields.io/badge/MongoDB-Atlas-success" />
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi" />
+  <img src="https://img.shields.io/badge/React-Frontend-61DAFB?logo=react" />
+  <img src="https://img.shields.io/badge/AWS_Lambda-Serverless-FF9900?logo=awslambda" />
+  <img src="https://img.shields.io/badge/Amazon_S3-Storage-569A31?logo=amazons3" />
+  <img src="https://img.shields.io/badge/MongoDB_Atlas-Vector_DB-47A248?logo=mongodb" />
+  <img src="https://img.shields.io/badge/Upstash_Redis-Rate_Limiting-00E9A3?logo=redis" />
   <img src="https://img.shields.io/badge/RAG-LangChain-orange" />
-  <img src="https://img.shields.io/badge/Deployment-DigitalOcean-blueviolet" />
+  <img src="https://img.shields.io/badge/CI/CD-GitHub_Actions-2088FF?logo=githubactions" />
 </p>
 
 <p align="center">
-  <a href="https://transcribex-nine.vercel.app/">🌐 Live Demo</a> •
-  <a href="https://api.transcribex.me/docs">📚 API Docs</a>
+  <a href="https://www.transcribex.me/">🌐 Live Demo</a> •
+  <a href="https://transcribex-nine.vercel.app/">▲ Vercel Mirror</a>
 </p>
 
+Transform uploaded audio and video files into searchable knowledge using **serverless AI transcription**, **structured summarization**, **semantic vector search**, and **timestamped conversational RAG**.
 
-
-Transform uploaded media into searchable knowledge using AI-powered transcription, summarization, semantic search, and conversational RAG.
-
-🌐 **Live Application:** https://www.transcribex.me/  
-🚀 **Backend API:** https://api.transcribex.me/docs
+🌐 **Live Application:** https://www.transcribex.me/
 
 ---
 
 ## 📌 Overview
 
-TranscribeX is an end-to-end AI Media Assistant that enables users to upload videos/audio files, instantly interact with the content through an intelligent chatbot.
+TranscribeX is an end-to-end, **serverless AI Media Assistant** deployed on **containerized AWS Lambda**. Users upload videos or audio files directly to **Amazon S3** via presigned URLs, triggering an asynchronous processing pipeline that transcribes, indexes, and summarizes the media so users can immediately chat with their content.
 
 The platform automatically:
 
-- Extracts audio
-- Generates transcripts using Whisper
-- Produces structured AI summaries
-- Creates vector embeddings
-- Stores knowledge in MongoDB Atlas
-- Enables Retrieval-Augmented Generation (RAG)
-- Allows conversational querying of processed content
-
-Instead of manually watching lengthy videos, users can simply ask questions and receive context-aware answers grounded in the video's content.
+- Accepts large media uploads directly to **Amazon S3** (bypassing Lambda's 6 MB payload limit)
+- Triggers **asynchronous Lambda self-invocation** for non-blocking background processing
+- Converts and chunks audio inside ephemeral `/tmp` storage using **FFmpeg**
+- Generates timestamped transcripts via **Groq Cloud (Whisper v3)** for English and **Sarvam AI (`saaras:v3`)** for Hindi/Hinglish
+- Produces structured JSON summaries using a **multi-host free-tier LLM fallback chain**
+- Embeds transcript chunks with **HuggingFace (`all-MiniLM-L6-v2`)** and stores them in **MongoDB Atlas Vector Search**
+- Enables **timestamp-cited conversational RAG** with query normalization and **FlashRank reranking**
+- Enforces cost-protection guardrails via **Upstash Redis** rolling-window rate limiting and token limits
 
 ---
+
 ## 🚀 Highlights
 
-- 🎙️ Audio/Video Transcription using Whisper
-- 📑 AI-Powered Summarization using Mistral AI
-- 🔍 Semantic Search with MongoDB Atlas Vector Search
-- 🎯 FlashRank Reranking for highly relevant retrieval
-- 🔄 Query Normalization Pipeline
-- 💬 Conversational Retrieval-Augmented Generation (RAG)
-- 🔐 JWT Authentication & User-Specific Analysis History
-- ☁️ Production Deployment on DigitalOcean with Docker & Nginx
-- 🌐 HTTPS-enabled custom domain deployment
-
-# ✨ Key Features
-
-## 🎬 Multi-Source Video Processing
-
-Supports:
-
-- MP4 Videos
-- MP3 Audio
-- WAV Audio
-- M4A Audio
-- Other common media formats
+- ⚡ **100% Serverless Backend:** Containerized FastAPI on **AWS Lambda** (`Mangum` + `awslambdaric`) via **Amazon ECR** — scales to zero with near-$0 idle cost
+- 📤 **Direct S3 Presigned PUT Uploads:** Frontend uploads media straight to Amazon S3, bypassing Lambda's 6 MB HTTP payload cap
+- 🔄 **Async Lambda Self-Invocation:** Event-driven `boto3` background execution (`InvocationType="Event"`) inside ephemeral `/tmp` storage
+- 🎙️ **Bilingual Transcription Pipeline:** **Groq Cloud (`whisper-large-v3`)** for English & **Sarvam AI (`saaras:v3`)** for Hindi/Hinglish with exponential backoff retry
+- 🧠 **Fault-Tolerant LLM Fallback Chain:** Multi-host failover across **OpenRouter** (`z-ai/glm-5.3:free`, `nvidia/nemotron-3.5-lightning:free`, `openrouter/free`) with **Groq** (`openai/gpt-oss-120b`) handling lightweight query normalization
+- 🔍 **Hybrid RAG Pipeline:** Pre-filtered **MongoDB Atlas Vector Search** (`analysis_id` scoping) + **FlashRank** cross-encoder reranking
+- 🛡️ **Cost & Abuse Guardrails:** Namespaced **Upstash Redis** TLS rolling-window rate limiting (5 req / 60s) and a 30,000-token transcript ceiling
+- 🔐 **Auth & Security:** **Argon2id** password hashing, **JWT** authentication, and isolated per-user analysis/chat history
+- 🔁 **Automated CI/CD:** **GitHub Actions** builds the Linux/AMD64 image, pushes to **ECR**, and updates the Lambda function on every push
 
 ---
 
-## 🎙️ AI-Powered Transcription
+## ✨ Key Features
 
-Uses OpenAI Whisper to generate highly accurate transcripts from audio content.
+### 🎬 Direct-to-S3 Media Uploads
+Supports `.mp4`, `.mkv`, `.avi`, `.mov`, `.webm`, `.mp3`, `.wav`, and `.m4a` files up to **500 MB**. Files stream directly from the browser to **Amazon S3** using short-lived presigned `PUT` URLs with strict `Content-Type` matching.
 
-### Features
+### 🎙️ Language-Aware Cloud Transcription
+- **English:** Routed to **Groq Cloud LPU (`whisper-large-v3`)** with `verbose_json` segment timestamps and progressive HTTP `429` retry handling.
+- **Hinglish / Hindi:** Split into ≤25-second slices and routed to **Sarvam AI (`saaras:v3`)** in translation mode with normalized timestamps.
 
-- Automatic speech-to-text conversion
-- Long-video support
-- Chunk-based processing
-- Language-aware transcription pipeline
+### 🧠 Structured AI Summarization
+Single-pass extraction produces a validated `VideoAnalysisSchema` JSON output containing:
+- **Title**
+- **Executive Summary**
+- **Action Items**
+- **Key Decisions**
+- **Open Questions**
 
----
+### 💬 Timestamped Conversational RAG
+Users can ask follow-up questions in natural language. Responses cite exact **`[MM:SS]`** transcript timestamps when found in the video, and clearly flag `[Source: Assistant General Knowledge]` when answering beyond the transcript.
 
-## 🧠 Intelligent Summarization
-
-Generates structured summaries including:
-
-- Executive Summary
-- Key Insights
-- Important Concepts
-- Action Items
-- Main Takeaways
-
-Powered by:
-
-- Mistral AI LLM
-
----
-
-## 🔍 Retrieval-Augmented Generation (RAG)
-
-Instead of relying on the LLM's memory, TranscribeX answers questions directly from processed content.
-
-### Benefits
-
-- Reduced hallucinations
-- Context-aware answers
-- Accurate retrieval
-- Source-grounded responses
-
----
-
-## 💬 Conversational AI Chat
-
-After processing a media, users can interact with it using natural language.
-
-### Example Questions
-
+#### Example Questions
 ```text
 What are the key points discussed?
 Explain Graph Neural Networks in simple terms.
-Summarize the training process.
+Summarize the training process with timestamps.
 What datasets were used?
-List all advantages mentioned.
+List all action items mentioned.
 ```
 
----
-
-## 🗂️ Persistent Analysis History
-
-Every processed analysis is stored.
-
-Users can:
-
-- View previous analyses
-- Reopen old sessions
-- Continue conversations
-- Access generated summaries
+### 🗂️ Persistent Analysis & Chat History
+All processed analyses, transcript metadata, S3 chunk keys, and conversation threads are stored in **MongoDB Atlas** so users can revisit any past video and continue chatting.
 
 ---
 
-## 🔐 Secure Authentication
-
-Features:
-
-- User Registration
-- User Login
-- JWT Authentication
-- Password Hashing
-- Protected APIs
-
----
-
-## ☁️ Production Deployment
-
-### Frontend
-
-- Vercel
-
-### Backend
-
-- Dockerized FastAPI Application
-- DigitalOcean Droplet
-- Nginx Reverse Proxy
-- SSL via Let's Encrypt
-
-### Database
-
-- MongoDB Atlas
-
----
-
-# 🏗️ System Architecture
+## 🏗️ Serverless System Architecture
 
 ```text
-                   ┌─────────────────────┐
-                   │      Frontend       │
-                   │      React.js       │
-                   │      Vite           │
-                   └─────────┬───────────┘
-                             │
-                             ▼
-                   ┌─────────────────────┐
-                   │   FastAPI Backend   │
-                   │     Dockerized      │
-                   └─────────┬───────────┘
-                             │
-        ┌────────────────────┼────────────────────┐
-        ▼                    ▼                    ▼
-
-┌────────────────┐ ┌────────────────┐ ┌────────────────┐
-│  Whisper AI    │ │   Mistral AI   │ │ MongoDB Atlas  │
-│ Transcription  │ │ Summarization  │ │ Vector Storage │
-└────────────────┘ └────────────────┘ └────────────────┘
-                             │
-                             ▼
-                   ┌─────────────────────┐
-                   │   LangChain RAG     │
-                   │ Semantic Retrieval  │
-                   └─────────────────────┘
+                       ┌───────────────────────────┐
+                       │    React.js Frontend      │
+                       │    (Vite + Vercel)        │
+                       └──────┬─────────────┬──────┘
+                              │             │
+      1. Presigned PUT URL    │             │ 2. Direct Media Upload
+         & API Requests       │             │    (Bypasses 6 MB Limit)
+                              ▼             ▼
+          ┌────────────────────────┐   ┌─────────────────────────┐
+          │   AWS Lambda (API)     │   │      Amazon S3          │
+          │   FastAPI + Mangum     │   │ transcribex-media-      │
+          │   + Upstash Redis      │   │ storage-production      │
+          │     Rate Limiting      │   └────────────┬────────────┘
+          └───────────┬────────────┘                │
+                      │ 3. Async Self-Invoke        │ 4. Download to /tmp
+                      │    (InvocationType="Event") │
+                      ▼                             ▼
+          ┌──────────────────────────────────────────────────────┐
+          │         AWS Lambda (Background Worker Mode)          │
+          │  FFmpeg Chunking (/tmp) → Groq / Sarvam STT →        │
+          │  HuggingFace Embeddings → LLM Single-Pass Summary    │
+          └──────┬─────────────────────┬──────────────────┬──────┘
+                 │                     │                  │
+                 ▼                     ▼                  ▼
+      ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
+      │  MongoDB Atlas   │  │ OpenRouter /     │  │  Groq & Sarvam   │
+      │  Vector Search   │  │ Multi-Host LLMs  │  │  Speech-to-Text  │
+      └──────────────────┘  └──────────────────┘  └──────────────────┘
 ```
 
 ---
 
-# 🔄 Complete Workflow
+## 🔄 Complete Workflow
 
-## Step 1 — User Input
+### 1. Request Presigned URL
+Authenticated user selects a media file. Frontend calls `POST /api/get-upload-url`, which validates the extension and returns a temporary S3 `PUT` URL, `s3_key`, and `task_id`.
 
-User provides:
+### 2. Direct Upload to Amazon S3
+The browser uploads the media file directly to `transcribex-media-storage-production` via HTTP `PUT`, keeping heavy payloads completely off Lambda.
 
+### 3. Rate Limit Check & Async Dispatch
+Frontend calls `POST /api/start-processing`. Lambda checks the user's rolling window in **Upstash Redis** (`transcribex:ratelimit:{user_id}:{endpoint}`), writes `"processing"` to MongoDB, triggers itself asynchronously via `boto3.client("lambda").invoke(InvocationType="Event")`, and immediately returns `202 Accepted`.
 
-Upload Media File
+### 4. Audio Extraction & Chunking (`/tmp`)
+The background Lambda downloads the file into ephemeral `/tmp` storage, converts it to **16kHz mono WAV** via **FFmpeg**, and splits long audio into **10-minute overlapping chunks** (0.5-minute overlap).
+
+### 5. Speech-to-Text Transcription
+Chunks are transcribed via **Groq Cloud (`whisper-large-v3`)** or **Sarvam AI (`saaras:v3`)** with global timestamp offsets preserved. Chunks are archived to S3 and local `/tmp` files are cleaned up immediately.
+
+### 6. Vector Embedding & Indexing
+Transcript segments (~500-char chunks with timestamp metadata) are embedded using **HuggingFace `all-MiniLM-L6-v2`** (singleton cached inside `/tmp/huggingface`) and stored in **MongoDB Atlas Vector Search** (`vector_index`).
+
+### 7. Single-Pass Structured Summarization
+The full transcript (capped at 30,000 estimated tokens) runs through a 3-tier fallback chain to extract `title`, `summary`, `action_items`, `key_decisions`, and `open_questions`, saved to MongoDB.
+
+### 8. Conversational RAG Querying
+```text
+User Question
+    ↓
+Groq Query Normalization (openai/gpt-oss-120b)
+    ↓
+MongoDB Atlas $vectorSearch (filtered by analysis_id, top 10)
+    ↓
+FlashRank Cross-Encoder Reranking (top 4)
+    ↓
+OpenRouter Free-Tier LLM
+    ↓
+Timestamp-Cited Grounded Response
+```
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React.js, Vite, Tailwind CSS, Vercel |
+| **Backend** | FastAPI, Python 3.11, Mangum, `awslambdaric`, Pydantic |
+| **Cloud & Serverless** | AWS Lambda (Container Image), Amazon ECR, Amazon S3 (Presigned URLs), CloudWatch Logs |
+| **Databases & Caching** | MongoDB Atlas (Document DB + Vector Search), Upstash Redis (TLS Rate Limiting) |
+| **AI, STT & RAG** | LangChain, Groq Cloud (`whisper-large-v3`, `openai/gpt-oss-120b`), Sarvam AI (`saaras:v3`), OpenRouter (`z-ai/glm-5.3:free`, `nvidia/nemotron-3.5-lightning:free`, `openrouter/free`), HuggingFace (`all-MiniLM-L6-v2`), FlashRank |
+| **Media Processing** | FFmpeg, `pydub` |
+| **Security** | JWT (`PyJWT`), Argon2id (`passlib`/`argon2-cffi`), IAM Execution Roles, S3 CORS |
+| **CI/CD & Containerization** | Docker, GitHub Actions |
+
+---
+
+## 📂 Project Structure
 
 ```text
-.mp4
-.mp3
-.wav
-.m4a
+Video_Assistant_with_RAG/
+├── .github/
+│   └── workflows/
+│       └── main.yml             # Automated ECR build & AWS Lambda deployment
+├── backend/
+│   ├── app/
+│   │   ├── core/
+│   │   │   ├── auth.py          # Argon2id hashing, JWT & user lookups
+│   │   │   ├── config.py        # MongoDB, Upstash Redis, S3, Lambda & LLM fallback config
+│   │   │   ├── normalizer.py    # Lightweight query normalization (Groq)
+│   │   │   ├── rag_engine.py    # Atlas $vectorSearch + FlashRank reranking chain
+│   │   │   ├── transcriber.py   # Groq Whisper v3 & Sarvam AI STT pipelines
+│   │   │   └── vector_store.py  # Lazy singleton HuggingFace embeddings & indexing
+│   │   ├── utils/
+│   │   │   └── audio_processor.py # S3 presigned PUT/GET helpers & FFmpeg chunking (/tmp)
+│   │   └── main.py              # FastAPI app, async worker router & Mangum handler
+│   ├── Dockerfile               # Lean Lambda image with FFmpeg & awslambdaric
+│   ├── .dockerignore
+│   └── Requirements.txt
+└── frontend/
+    └── src/
+        └── App.jsx              # 3-step presigned S3 upload, polling & RAG chat UI
 ```
 
 ---
 
-## Step 2 — Audio Processing
+## ⚙️ Environment Variables (AWS Lambda)
 
-The system:
+| Variable | Description |
+| :--- | :--- |
+| `MONGO_URI` | MongoDB Atlas connection string |
+| `REDIS_URL` | Upstash Redis TLS URL (`rediss://...`) |
+| `AWS_STORAGE_BUCKET_NAME` | Target S3 bucket (`transcribex-media-storage-production`) |
+| `JWT_SECRET_KEY` | Secret key for signing JWT access tokens |
+| `ALLOWED_ORIGINS` | Comma-separated frontend origins for CORS |
+| `OPENROUTER_API_KEY` | API key for primary & fallback OpenRouter LLMs |
+| `GROQ_API_KEY` | API key for Whisper v3 transcription & query normalization |
+| `SARVAM_API_KEY` | API key for Hindi/Hinglish speech-to-text |
+| `SARVAM_STT_MODEL` | Sarvam model slug (`saaras:v3`) |
+| `HUGGINGFACE_API_TOKEN` | Optional token for HuggingFace Hub access |
 
-- Converts media into optimized WAV format
-- Standardizes:
-  - Mono Channel
-  - 16kHz Sample Rate
-
----
-
-## Step 3 — Intelligent Chunking
-
-Large audio files are split into overlapping chunks.
-
-### Benefits
-
-- Memory-efficient processing
-- Better transcription quality
-- Preserves context boundaries
+*(AWS automatically injects `AWS_DEFAULT_REGION` and `AWS_LAMBDA_FUNCTION_NAME` at runtime.)*
 
 ---
 
-## Step 4 — Speech-to-Text
+## 🔒 Security & Cost Features
 
-Whisper processes each chunk and generates transcripts.
-
-```text
-Audio Chunks
-      ↓
-Whisper
-      ↓
-Transcript
-```
+- **Argon2id** password hashing & **JWT** bearer token authentication
+- **IAM Least-Privilege Execution Role** for S3, CloudWatch, and Lambda self-invocation
+- **Strict S3 CORS Policy** scoped to production frontend domains
+- **Namespaced Upstash Redis Rate Limiting** (5 requests / 60s per user per endpoint)
+- **30,000-Token Transcript Guardrail** to prevent runaway LLM costs
+- **Ephemeral `/tmp` Cleanup** in `finally` blocks after every background run
 
 ---
 
-## Step 5 — AI Summarization
+## 🚀 Future Enhancements
 
-The transcript is summarized using Mistral AI.
-
-Generated outputs include:
-
-- Executive Summary
-- Detailed Notes
-- Key Takeaways
-- Important Topics
-
----
-
-## Step 6 — Vector Embedding Generation
-
-Transcript content is converted into semantic embeddings.
-
-Used Models:
-
-- HuggingFace Embeddings
-- Sentence Transformers (all-MiniLM-L6-v2)
-
----
-
-## Step 7 — Vector Database Storage
-
-Embeddings are stored in:
-
-### MongoDB Atlas
-
-Collections:
-
-- Users
-- Tasks
-- Analyses
-- Chat History
-- Vector Store
-
----
-
-## Step 8 — Conversational Retrieval
-
-When a user asks a question:
-
-```text
-Question
-    ↓
-Query Normalization
-    ↓
-Vector Retrieval
-    ↓
-FlashRank Reranking
-    ↓
-Top Context Chunks
-    ↓
-Mistral LLM
-    ↓
-Final Response
-```
-
-The chatbot retrieves only relevant transcript sections before generating an answer.
-
----
-
-# 🧠 RAG Pipeline
-
-```text
-Transcript
-     ↓
-Chunking
-     ↓
-Embeddings
-     ↓
-MongoDB Atlas Vector Search
-     ↓
-Retriever
-     ↓
-Candidate Chunks
-     ↓
-FlashRank Reranker
-     ↓
-Top Ranked Context
-     ↓
-Mistral AI
-     ↓
-Grounded Response
-```
-
----
-
-# 🛠️ Tech Stack
-
-## Frontend
-
-- React.js
-- Vite
-- JavaScript
-- Tailwind CSS
-
----
-
-## Backend
-
-- FastAPI
-- Python
-- Uvicorn
-
----
-
-## AI & LLM Stack
-
-- OpenAI Whisper
-- Mistral AI
-- LangChain
-- HuggingFace Embeddings
-- Sentence Transformers (all-MiniLM-L6-v2)
-
----
-
-## Database
-
-- MongoDB Atlas
-
----
-
-## DevOps
-
-- Docker
-- Docker Compose
-- Nginx
-- DigitalOcean
-- Let's Encrypt SSL
-
----
-
-# 📂 Project Structure
-
-```text
-backend/
-│
-├── app/
-│   ├── core/
-│   │   ├── auth.py
-│   │   ├── config.py
-│   │   ├── rag_engine.py
-│   │   ├── summarize.py
-│   │   ├── transcriber.py
-│   │   └── vector_store.py
-│   │
-│   ├── utils/
-│   │   └── audio_processor.py
-│   │
-│   └── main.py
-│
-├── downloads/
-├── temp_uploads/
-├── Dockerfile
-├── docker-compose.yaml
-├── Requirements.txt
-└── pyproject.toml
-```
-
----
-
-# 🔒 Security Features
-
-- JWT Authentication
-- Password Hashing
-- HTTPS Enabled
-- Secure API Access
-- Environment Variable Configuration
-- MongoDB Credential Isolation
-
----
-
-# 🚀 Future Enhancements
-
-- Multi-language transcription
-- PDF export
+- Multi-language transcription expansion
+- PDF & Markdown summary export
 - Speaker diarization
-- Timestamped citations
 - Video chapter generation
-- Meeting intelligence workflows
-- Team collaboration features
-- Semantic search across multiple videos
+- Multi-video semantic search across a user's vault
 
 ---
 
-# 📸 Live Demo
+## 👨‍💻 Author
 
-🌐 **Frontend:** https://www.transcribex.me/
+**Shubham Mandal**  
+MCA Student at NIT Raipur | AI & Full Stack Developer  
 
-📚 **API Documentation:** https://api.transcribex.me/docs
-
----
-
-# 👨‍💻 Author
-
-**Shubham Mandal**
-
-MCA Student At NIT Raipur| AI & Full Stack Developer
-
-Passionate about building production-grade AI applications using FastAPI, LangChain, RAG, LLMs, Vector Databases, and Cloud Infrastructure.
+Passionate about building production-grade, cost-optimized AI systems using **FastAPI, LangChain, RAG, Vector Databases, Serverless AWS Lambda, and CI/CD**.
 
 ---
 
-## ⭐ If you found this project useful, consider giving it a star!
+⭐ *If you found this project useful, consider giving it a star!*
